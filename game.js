@@ -1,8 +1,16 @@
 // STALKER - The House (prototype). Pablo is built from separate body parts in assets/ and animated here.
 const RIG={"waist": [null, [0, 0], [30.0, 78]], "thigh": ["waist", [30.0, 78], [30.400000000000002, 33]], "shin": ["thigh", [36.800000000000004, 175], [22.099999999999998, 11]], "shoe": ["shin", [34.0, 145], [89, 11]], "chest": ["waist", [32.0, 38], [29.14, 180]], "head": ["chest", [38.44, 18], [51.0, 126]], "cap": ["head", [-31.45, -11], [0.0, 0]], "uparm": ["chest", [61.38, 52], [25.5, 23]], "forearm": ["uparm", [41.65, 147], [24.3, 13]], "hand": ["forearm", [10.8, 106], [31, 8]]}; // part: [parent, attach point in parent, own pivot]
 const IMG={};for(const n in RIG)IMG[n]='assets/'+n+'.png';
-const ROOM_SRC='assets/room.jpg';
-const S=0.498,GROUND=742,SPEED=180,CYC=190,MINX=100,MAXX=1572,RW=1672,RHC=425,GRAV=2400,JUMPV=640,PREP=.14;
+const BASE=.498,SPEED=180,CYC=190,RW=1672,GRAV=2400,JUMPV=640,PREP=.14;
+let S=BASE,GROUND=742,MINX=100,MAXX=1572,RHC=425; // current map's character scale, floor line, walls, camera height
+// maps: S = character scale (so Pablo stays about 185 cm next to the doors), gy = floor line, obj = things he can use (go:[map,x,facing] or lock)
+const MAPS={
+ room:{img:'room',S:.498,gy:742,cy:425,min:100,max:1572,obj:[{x:215,r:120,hy:275,go:['f2',185,1]}]},
+ f2:{img:'floor2',S:.434,gy:668,cy:425,min:60,max:1625,obj:[{x:185,r:110,hy:235,go:['room',215,1]},
+   {x:485,r:90,hy:240,lock:1},{x:966,r:90,hy:240,lock:1},{x:1206,r:90,hy:240,lock:1},{x:1490,r:95,hy:325,go:['f1',800,-1]}]},
+ f1:{img:'floor1',S:.465,gy:722,cy:465,min:60,max:1600,obj:[{x:800,r:100,hy:340,go:['f2',1490,-1]},{x:1070,r:110,hy:262,lock:1}]}};
+const bi=document.getElementById('bi'),msgEl=document.getElementById('msg');let msgT=0;
+function toast(m){msgEl.textContent=m;msgEl.classList.add('show');clearTimeout(msgT);msgT=setTimeout(()=>msgEl.classList.remove('show'),1300)}
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 let W,H,dpr;
 function fit(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
@@ -10,24 +18,25 @@ addEventListener('resize',fit);fit();
 const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s});
 function darken(i){const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(0,0,0,.42)';x.fillRect(0,0,c.width,c.height);return c}
 // input: hold buttons (left, right, crouch) and a one-shot jump
-const hold={l:0,r:0,c:0};let jumpReq=false;
+const hold={l:0,r:0,c:0};let jumpReq=false,interactReq=false;
 function bind(id,on,off){const b=document.getElementById(id);
   const d=e=>{e.preventDefault();on();b.classList.add('on')},u=e=>{e.preventDefault();if(off)off();b.classList.remove('on')};
   b.addEventListener('pointerdown',d);['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,u));
   b.addEventListener('contextmenu',e=>e.preventDefault())}
 bind('bl',()=>{hold.l=1},()=>{hold.l=0});bind('br',()=>{hold.r=1},()=>{hold.r=0});
-bind('bc',()=>{hold.c=1},()=>{hold.c=0});bind('bj',()=>{jumpReq=true});
+bind('bc',()=>{hold.c=1},()=>{hold.c=0});bind('bj',()=>{jumpReq=true});bind('bi',()=>{interactReq=true});
 addEventListener('pointerdown',()=>{try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}},{once:true});
 const keys={};
 addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  if(!e.repeat&&(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'))jumpReq=true;keys[e.code]=1});
+  if(!e.repeat&&(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'))jumpReq=true;if(!e.repeat&&(e.code==='KeyE'||e.code==='Enter'))interactReq=true;keys[e.code]=1});
 addEventListener('keyup',e=>{keys[e.code]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;hold.l=hold.r=hold.c=0});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rad=a=>a*Math.PI/180,mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
 (async()=>{
 const I={},D={};
 await Promise.all(Object.keys(IMG).map(async n=>{I[n]=await load(IMG[n]);D[n]=darken(I[n])}));
-const room=await load(ROOM_SRC);
+for(const k in MAPS)MAPS[k].im=await load('assets/'+MAPS[k].img+'.jpg');
+const handImg=await load('assets/ui-hand.png');
 // move into a part's frame (origin at its pivot), coming from its parent's frame
 function frame(n,a){const [p,at]=RIG[n],pp=p?RIG[p][2]:[0,0];ctx.translate(at[0]-pp[0],at[1]-pp[1]);ctx.rotate(rad(a))}
 function spr(n,dk){const pv=RIG[n][2];ctx.drawImage(dk?D[n]:I[n],-pv[0],-pv[1])}
@@ -41,7 +50,7 @@ function sole(a){const rot=(t,x,y)=>[x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y
   const pv=RIG.shoe[2],w=I.shoe.width,h=I.shoe.height;let m=-1e9;
   for(const sx of [6,w-6])m=Math.max(m,rot(t1,...k)[1]+rot(t2,...an)[1]+rot(t3,sx-pv[0],h-pv[1])[1]);return m}
 const HS=sole([0,0,0]);
-let x=800,facing=1,ph=0,amp=0,cr=0,air=0,jh=0,jv=0,grounded=true,sq=0,land=0,prep=0,pending=false,t=0,camx=0,last=performance.now();
+let cur=MAPS.room,trans=null,snap=false,x=800,facing=1,ph=0,amp=0,cr=0,air=0,jh=0,jv=0,grounded=true,sq=0,land=0,prep=0,pending=false,t=0,camx=0,last=performance.now();
 // Player state (0..1). Other game code can change window.player.energy / window.player.fear.
 // Test it from the URL: ?energy=.3&fear=.8  (tired = slower, slouched, shorter steps; scared = hurried, tense, trembling)
 const QS=new URLSearchParams(location.search),P=window.player={energy:clamp(+(QS.get('energy')??1),0,1),fear:clamp(+(QS.get('fear')??0),0,1)};
@@ -52,23 +61,28 @@ function legPose(p){const A=amp*(1-.5*sq)*(1-.25*tir),th0=22*Math.sin(p)*A,kn0=-
 function armPose(s){const w=amp*(1-.4*tir)*(1-.3*fer);
   return[-18*s*w+2*(1-amp)+30*sq+5*tir,(10+16*Math.max(0,-s))*w+5*(1-w)+8*sq+10*fer,5]}
 function airLeg(u,n){const d=1-u,th=n?3+9*d:-3+6*d,kn=n?-3-6*d:-2-3*d;return[th,kn,-(38*u+18*d)-(th+kn)]} // straight legs, toes pointed
+function enter(g){cur=MAPS[g[0]];S=cur.S;GROUND=cur.gy;MINX=cur.min;MAXX=cur.max;RHC=cur.cy;x=g[1];facing=g[2];jh=0;jv=0;grounded=true;pending=false;snap=true}
 function loop(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;tir=1-P.energy;fer=P.fear;
-  const dir=((hold.r||keys.ArrowRight||keys.KeyD)?1:0)-((hold.l||keys.ArrowLeft||keys.KeyA)?1:0);
+  const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;tir=1-P.energy;fer=P.fear;const r=S/BASE;
+  const dir=trans?0:((hold.r||keys.ArrowRight||keys.KeyD)?1:0)-((hold.l||keys.ArrowLeft||keys.KeyA)?1:0);
   const crouchOn=hold.c||keys.ArrowDown||keys.KeyS||keys.KeyC;
   cr+=((crouchOn?1:0)-cr)*Math.min(1,dt*10);
-  if(jumpReq){if(grounded&&!pending&&cr<.3){pending=true;prep=PREP}jumpReq=false}
-  if(pending){prep-=dt;if(prep<=0){pending=false;jv=JUMPV*(1-.3*tir);grounded=false}}
+  if(jumpReq){if(grounded&&!pending&&!trans&&cr<.3){pending=true;prep=PREP}jumpReq=false}
+  if(pending){prep-=dt;if(prep<=0){pending=false;jv=JUMPV*r*(1-.3*tir);grounded=false}}
   ant=pending?1-prep/PREP:0;
-  if(!grounded){jh+=jv*dt;jv-=GRAV*dt;if(jh<=0){jh=0;jv=0;grounded=true;land=1}}
+  if(!grounded){jh+=jv*dt;jv-=GRAV*r*dt;if(jh<=0){jh=0;jv=0;grounded=true;land=1}}
   land=Math.max(0,land-dt*4.5);
   sq+=(Math.max(cr,ant,land*.85)-sq)*Math.min(1,dt*(ant>0||land>0?20:10));
   air+=((grounded?0:1)-air)*Math.min(1,dt*16);
   if(dir)facing=dir;
-  const spd=SPEED*(1-.55*cr)*(1-.35*tir)*(1+.15*fer);
-  const nx=clamp(x+dir*spd*dt,MINX,MAXX);ph+=Math.abs(nx-x)*6.2832/(CYC*(1-.35*cr)*(1-.2*tir)*(1-.1*fer));x=nx;
+  const spd=SPEED*r*(1-.55*cr)*(1-.35*tir)*(1+.15*fer);
+  const nx=clamp(x+dir*spd*dt,MINX,MAXX);ph+=Math.abs(nx-x)*6.2832/(CYC*r*(1-.35*cr)*(1-.2*tir)*(1-.1*fer));x=nx;
   amp+=((dir?1:0)-amp)*Math.min(1,dt*9);
-  const sP=Math.sin(ph),k=clamp(jv/JUMPV,-1,1),u=(k+1)/2;
+  let nearObj=null;if(!trans&&grounded)for(const o of cur.obj)if(Math.abs(x-o.x)<o.r){nearObj=o;break}
+  const nv=nearObj?'1':'0';if(bi.dataset.v!==nv){bi.dataset.v=nv;bi.style.display=nearObj?'flex':'none'}
+  if(interactReq){interactReq=false;if(nearObj){if(nearObj.go)trans={a:0,ph:0,go:nearObj.go};else toast('مقفل 🔒')}}
+  if(trans){if(trans.ph===0){trans.a+=dt*5;if(trans.a>=1){trans.a=1;trans.ph=1;enter(trans.go)}}else{trans.a-=dt*5;if(trans.a<=0)trans=null}}
+  const sP=Math.sin(ph),k=clamp(jv/(JUMPV*r),-1,1),u=(k+1)/2;
   let near=legPose(ph),far=legPose(ph+Math.PI),aN=armPose(sP),aF=armPose(-sP);
   if(ant>0){aN=mix(aN,[-55,6,5],ant);aF=mix(aF,[-45,8,5],ant)}      // arms swing back before the jump
   if(land>0){aN=mix(aN,[35,15,5],land);aF=mix(aF,[28,15,5],land)}   // arms forward to balance the landing
@@ -78,10 +92,10 @@ function loop(now){
   const headA=lean*.9-(5*tir+3*fer)+.8*fer*Math.sin(t*23)*(1-amp)+.6*Math.sin(t*1.1)*(1-amp);
   const hh=Math.max(sole(near),sole(far))*(1-air)+HS*air,hipY=GROUND-hh*S-jh;
   const z=H/690,vw=W/z;
-  const target=vw>=RW?(RW-vw)/2:clamp(x-vw/2,0,RW-vw);camx+=(target-camx)*Math.min(1,dt*6);
+  const target=vw>=RW?(RW-vw)/2:clamp(x-vw/2,0,RW-vw);if(snap){camx=target;snap=false}else camx+=(target-camx)*Math.min(1,dt*6);
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
   ctx.setTransform(dpr*z,0,0,dpr*z,-camx*dpr*z,(H/2-RHC*z)*dpr);
-  ctx.drawImage(room,0,0);
+  ctx.drawImage(cur.im,0,0);
   ctx.save();ctx.translate(x,hipY);ctx.scale(facing>0?-S:S,S);
   frame('waist',0);
   ctx.save();frame('chest',-lean);arm(aF,true);ctx.restore();
@@ -90,6 +104,9 @@ function loop(now){
   ctx.save();frame('head',headA);spr('head',false);frame('cap',0);spr('cap',false);ctx.restore();
   arm(aN,false);ctx.restore();
   ctx.restore();
+  for(const o of cur.obj){o.a=(o.a||0)+((o===nearObj?1:0)-(o.a||0))*Math.min(1,dt*10);   // the hand floats above what he can use
+    if(o.a>.02){const h=80*r,w=h*handImg.width/handImg.height;ctx.globalAlpha=o.a;ctx.drawImage(handImg,o.x-w/2,o.hy+6*Math.sin(t*4)-h/2,w,h);ctx.globalAlpha=1}}
+  if(trans){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='rgba(0,0,0,'+trans.a+')';ctx.fillRect(0,0,cv.width,cv.height)}
   requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 })();

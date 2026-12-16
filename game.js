@@ -2,7 +2,7 @@
 const RIG={"waist": [null, [0, 0], [30.0, 78]], "thigh": ["waist", [30.0, 78], [30.400000000000002, 33]], "shin": ["thigh", [36.800000000000004, 175], [22.099999999999998, 11]], "shoe": ["shin", [34.0, 145], [89, 11]], "chest": ["waist", [32.0, 38], [29.14, 180]], "head": ["chest", [38.44, 18], [51.0, 126]], "cap": ["head", [-31.45, -11], [0.0, 0]], "uparm": ["chest", [61.38, 52], [25.5, 23]], "forearm": ["uparm", [41.65, 147], [24.3, 13]], "hand": ["forearm", [10.8, 106], [31, 8]]}; // part: [parent, attach point in parent, own pivot]
 const IMG={};for(const n in RIG)IMG[n]='assets/'+n+'.png';
 const ROOM_SRC='assets/room.jpg';
-const S=0.498,GROUND=742,SPEED=180,CYC=190,MINX=100,MAXX=1572,RW=1672,RHC=425,GRAV=2400,JUMPV=640;
+const S=0.498,GROUND=742,SPEED=180,CYC=190,MINX=100,MAXX=1572,RW=1672,RHC=425,GRAV=2400,JUMPV=640,PREP=.09;
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 let W,H,dpr;
 function fit(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
@@ -41,27 +41,31 @@ function sole(a){const rot=(t,x,y)=>[x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y
   const pv=RIG.shoe[2],w=I.shoe.width,h=I.shoe.height;let m=-1e9;
   for(const sx of [6,w-6])m=Math.max(m,rot(t1,...k)[1]+rot(t2,...an)[1]+rot(t3,sx-pv[0],h-pv[1])[1]);return m}
 const HS=sole([0,0,0]);
-let x=800,facing=1,ph=0,amp=0,cr=0,air=0,jh=0,jv=0,grounded=true,t=0,camx=0,last=performance.now();
+let x=800,facing=1,ph=0,amp=0,cr=0,air=0,jh=0,jv=0,grounded=true,sq=0,land=0,prep=0,pending=false,t=0,camx=0,last=performance.now();
 // walk pose blended with crouch (cr 0..1); angles in degrees: [thigh, knee, foot]
-function legPose(p){const A=amp*(1-.5*cr),th0=20*Math.sin(p)*A,kn0=-(28*Math.max(0,Math.cos(p))+3)*A;
-  const th=th0+50*cr,kn=kn0-78*cr;return[th,kn,.4*th0-(th+kn)]}
-function armPose(s){return[-12*s*amp+2*(1-amp)+14*cr,(4+10*Math.max(0,-s))*amp+4*(1-amp)+18*cr,5]}
+function legPose(p){const A=amp*(1-.5*sq),th0=20*Math.sin(p)*A,kn0=-(28*Math.max(0,Math.cos(p))+3)*A,
+  toe=-16*A*clamp((-Math.sin(p)-.3)/.7,0,1),th=th0+62*sq,kn=kn0-105*sq;return[th,kn,.3*th0+toe-(th+kn)]}
+function armPose(s){return[-12*s*amp+2*(1-amp)+30*sq,(4+10*Math.max(0,-s))*amp+4*(1-amp)+8*sq,5]}
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
   const dir=((hold.r||keys.ArrowRight||keys.KeyD)?1:0)-((hold.l||keys.ArrowLeft||keys.KeyA)?1:0);
   const crouchOn=hold.c||keys.ArrowDown||keys.KeyS||keys.KeyC;
   cr+=((crouchOn?1:0)-cr)*Math.min(1,dt*10);
-  if(jumpReq){if(grounded&&cr<.3){jv=JUMPV;grounded=false}jumpReq=false}
-  if(!grounded){jh+=jv*dt;jv-=GRAV*dt;if(jh<=0){jh=0;jv=0;grounded=true}}
+  if(jumpReq){if(grounded&&!pending&&cr<.3){pending=true;prep=PREP}jumpReq=false}
+  if(pending){prep-=dt;if(prep<=0){pending=false;jv=JUMPV;grounded=false}}
+  if(!grounded){jh+=jv*dt;jv-=GRAV*dt;if(jh<=0){jh=0;jv=0;grounded=true;land=1}}
+  land=Math.max(0,land-dt*7);sq=Math.max(cr,pending?.6*(1-prep/PREP):0,land*.6);
   air+=((grounded?0:1)-air)*Math.min(1,dt*16);
   if(dir)facing=dir;
   const nx=clamp(x+dir*SPEED*(1-.55*cr)*dt,MINX,MAXX);ph+=Math.abs(nx-x)*6.2832/(CYC*(1-.35*cr));x=nx;
   amp+=((dir?1:0)-amp)*Math.min(1,dt*9);
   const sP=Math.sin(ph);
+  const k=clamp(jv/JUMPV,-1,1),u=(k+1)/2;
   let near=legPose(ph),far=legPose(ph+Math.PI),aN=armPose(sP),aF=armPose(-sP);
-  if(air>.01){near=mix(near,[38,-62,24],air);far=mix(far,[-12,-30,42],air);aN=mix(aN,[35,25,5],air);aF=mix(aF,[22,20,5],air)}
-  const lean=1.5*amp+.4*Math.sin(t*1.6)*(1-amp)+.6*Math.sin(2*ph)*amp+16*cr-4*air;
-  const headA=-lean*.8+.6*Math.sin(t*1.1)*(1-amp);
+  if(air>.01){near=mix(near,mix([22,-18,-2],[62,-100,10],u),air);far=mix(far,mix([-5,-10,12],[-12,-55,35],u),air);
+    aN=mix(aN,mix([25,15,5],[50,35,5],u),air);aF=mix(aF,mix([10,12,5],[30,28,5],u),air)}
+  const lean=1.5*amp+.4*Math.sin(t*1.6)*(1-amp)+.6*Math.sin(2*ph)*amp+38*sq+air*(10*u-3);
+  const headA=-lean*.9+.6*Math.sin(t*1.1)*(1-amp);
   const hh=Math.max(sole(near),sole(far))*(1-air)+HS*air,hipY=GROUND-hh*S-jh;
   const z=H/690,vw=W/z;
   const target=vw>=RW?(RW-vw)/2:clamp(x-vw/2,0,RW-vw);camx+=(target-camx)*Math.min(1,dt*6);

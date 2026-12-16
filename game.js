@@ -1,0 +1,81 @@
+// STALKER - The House (prototype). Pablo is built from separate body parts in assets/ and animated here.
+const RIG={"waist": [null, [0, 0], [30.0, 78]], "thigh": ["waist", [30.0, 78], [30.400000000000002, 33]], "shin": ["thigh", [36.800000000000004, 175], [22.099999999999998, 11]], "shoe": ["shin", [34.0, 145], [89, 11]], "chest": ["waist", [32.0, 38], [29.14, 180]], "head": ["chest", [38.44, 18], [51.0, 126]], "cap": ["head", [-31.45, -11], [0.0, 0]], "uparm": ["chest", [61.38, 52], [25.5, 23]], "forearm": ["uparm", [41.65, 147], [24.3, 13]], "hand": ["forearm", [10.8, 106], [31, 8]]}; // part: [parent, attach point in parent, own pivot]
+const IMG={};for(const n in RIG)IMG[n]='assets/'+n+'.png';
+const ROOM_SRC='assets/room.jpg';
+const S=0.498,GROUND=742,SPEED=180,CYC=190,MINX=100,MAXX=1572,RW=1672,RHC=425,GRAV=2400,JUMPV=640;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,dpr;
+function fit(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
+addEventListener('resize',fit);fit();
+const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s});
+function darken(i){const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(0,0,0,.42)';x.fillRect(0,0,c.width,c.height);return c}
+// input: hold buttons (left, right, crouch) and a one-shot jump
+const hold={l:0,r:0,c:0};let jumpReq=false;
+function bind(id,on,off){const b=document.getElementById(id);
+  const d=e=>{e.preventDefault();on();b.classList.add('on')},u=e=>{e.preventDefault();if(off)off();b.classList.remove('on')};
+  b.addEventListener('pointerdown',d);['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,u));
+  b.addEventListener('contextmenu',e=>e.preventDefault())}
+bind('bl',()=>{hold.l=1},()=>{hold.l=0});bind('br',()=>{hold.r=1},()=>{hold.r=0});
+bind('bc',()=>{hold.c=1},()=>{hold.c=0});bind('bj',()=>{jumpReq=true});
+addEventListener('pointerdown',()=>{try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}},{once:true});
+const keys={};
+addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  if(!e.repeat&&(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'))jumpReq=true;keys[e.code]=1});
+addEventListener('keyup',e=>{keys[e.code]=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0;hold.l=hold.r=hold.c=0});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rad=a=>a*Math.PI/180,mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+(async()=>{
+const I={},D={};
+await Promise.all(Object.keys(IMG).map(async n=>{I[n]=await load(IMG[n]);D[n]=darken(I[n])}));
+const room=await load(ROOM_SRC);
+// move into a part's frame (origin at its pivot), coming from its parent's frame
+function frame(n,a){const [p,at]=RIG[n],pp=p?RIG[p][2]:[0,0];ctx.translate(at[0]-pp[0],at[1]-pp[1]);ctx.rotate(rad(a))}
+function spr(n,dk){const pv=RIG[n][2];ctx.drawImage(dk?D[n]:I[n],-pv[0],-pv[1])}
+function leg(a,dk){ctx.save();frame('thigh',a[0]);spr('thigh',dk);frame('shin',a[1]);
+  ctx.save();frame('shoe',a[2]);spr('shoe',dk);ctx.restore();spr('shin',dk);ctx.restore()}
+function arm(a,dk){ctx.save();frame('uparm',a[0]);spr('uparm',dk);frame('forearm',a[1]);spr('forearm',dk);frame('hand',a[2]);spr('hand',dk);ctx.restore()}
+// lowest sole point of a leg (sprite units, below the hip): keeps the feet on the floor
+function sole(a){const rot=(t,x,y)=>[x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)];
+  const t1=rad(a[0]),t2=t1+rad(a[1]),t3=t2+rad(a[2]);
+  const k=[RIG.shin[1][0]-RIG.thigh[2][0],RIG.shin[1][1]-RIG.thigh[2][1]],an=[RIG.shoe[1][0]-RIG.shin[2][0],RIG.shoe[1][1]-RIG.shin[2][1]];
+  const pv=RIG.shoe[2],w=I.shoe.width,h=I.shoe.height;let m=-1e9;
+  for(const sx of [6,w-6])m=Math.max(m,rot(t1,...k)[1]+rot(t2,...an)[1]+rot(t3,sx-pv[0],h-pv[1])[1]);return m}
+const HS=sole([0,0,0]);
+let x=800,facing=1,ph=0,amp=0,cr=0,air=0,jh=0,jv=0,grounded=true,t=0,camx=0,last=performance.now();
+// walk pose blended with crouch (cr 0..1); angles in degrees: [thigh, knee, foot]
+function legPose(p){const A=amp*(1-.5*cr),th0=20*Math.sin(p)*A,kn0=-(28*Math.max(0,Math.cos(p))+3)*A;
+  const th=th0+50*cr,kn=kn0-78*cr;return[th,kn,.4*th0-(th+kn)]}
+function armPose(s){return[-12*s*amp+2*(1-amp)+14*cr,(4+10*Math.max(0,-s))*amp+4*(1-amp)+18*cr,5]}
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
+  const dir=((hold.r||keys.ArrowRight||keys.KeyD)?1:0)-((hold.l||keys.ArrowLeft||keys.KeyA)?1:0);
+  const crouchOn=hold.c||keys.ArrowDown||keys.KeyS||keys.KeyC;
+  cr+=((crouchOn?1:0)-cr)*Math.min(1,dt*10);
+  if(jumpReq){if(grounded&&cr<.3){jv=JUMPV;grounded=false}jumpReq=false}
+  if(!grounded){jh+=jv*dt;jv-=GRAV*dt;if(jh<=0){jh=0;jv=0;grounded=true}}
+  air+=((grounded?0:1)-air)*Math.min(1,dt*16);
+  if(dir)facing=dir;
+  const nx=clamp(x+dir*SPEED*(1-.55*cr)*dt,MINX,MAXX);ph+=Math.abs(nx-x)*6.2832/(CYC*(1-.35*cr));x=nx;
+  amp+=((dir?1:0)-amp)*Math.min(1,dt*9);
+  const sP=Math.sin(ph);
+  let near=legPose(ph),far=legPose(ph+Math.PI),aN=armPose(sP),aF=armPose(-sP);
+  if(air>.01){near=mix(near,[38,-62,24],air);far=mix(far,[-12,-30,42],air);aN=mix(aN,[35,25,5],air);aF=mix(aF,[22,20,5],air)}
+  const lean=1.5*amp+.4*Math.sin(t*1.6)*(1-amp)+.6*Math.sin(2*ph)*amp+16*cr-4*air;
+  const headA=-lean*.8+.6*Math.sin(t*1.1)*(1-amp);
+  const hh=Math.max(sole(near),sole(far))*(1-air)+HS*air,hipY=GROUND-hh*S-jh;
+  const z=H/690,vw=W/z;
+  const target=vw>=RW?(RW-vw)/2:clamp(x-vw/2,0,RW-vw);camx+=(target-camx)*Math.min(1,dt*6);
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(dpr*z,0,0,dpr*z,-camx*dpr*z,(H/2-RHC*z)*dpr);
+  ctx.drawImage(room,0,0);
+  ctx.save();ctx.translate(x,hipY);ctx.scale(facing>0?-S:S,S);
+  frame('waist',0);
+  ctx.save();frame('chest',lean);arm(aF,true);ctx.restore();
+  leg(far,true);leg(near,false);spr('waist',false);
+  ctx.save();frame('chest',lean);spr('chest',false);
+  ctx.save();frame('head',headA);spr('head',false);frame('cap',0);spr('cap',false);ctx.restore();
+  arm(aN,false);ctx.restore();
+  ctx.restore();
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();

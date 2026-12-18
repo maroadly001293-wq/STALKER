@@ -8,7 +8,9 @@ const MAPS={
  room:{img:'room',S:.498,gy:742,cy:425,min:100,max:1572,obj:[{x:215,r:120,hy:275,go:['f2',185,1]}]},
  f2:{img:'floor2',S:.434,gy:668,cy:425,min:60,max:1625,obj:[{x:185,r:110,hy:235,go:['room',215,1]},
    {x:485,r:90,hy:240,lock:1},{x:966,r:90,hy:240,lock:1},{x:1206,r:90,hy:240,lock:1},{x:1490,r:95,hy:325,go:['f1',800,-1]}]},
- f1:{img:'floor1',S:.465,gy:722,cy:465,min:60,max:1600,obj:[{x:800,r:100,hy:340,go:['f2',1490,-1]},{x:1070,r:110,hy:262,lock:1}]}};
+ f1:{img:'floor1',S:.465,gy:722,cy:465,min:60,max:1600,obj:[{x:164,r:100,hy:255,go:['kitchen',165,1]},{x:800,r:100,hy:340,go:['f2',1490,-1]},{x:1070,r:110,hy:262,lock:1},{x:1592,r:90,hy:235,go:['basement',430,1]}]},
+ kitchen:{img:'kitchen',S:.535,gy:738,cy:447,min:70,max:1590,obj:[{x:157,r:100,hy:225,go:['f1',164,1]}]},
+ basement:{img:'basement',S:.5,gy:735,cy:450,min:330,max:1590,obj:[{x:420,r:120,hy:300,go:['f1',1592,-1]}]}};
 const bi=document.getElementById('bi'),msgEl=document.getElementById('msg');let msgT=0;
 function toast(m){msgEl.textContent=m;msgEl.classList.add('show');clearTimeout(msgT);msgT=setTimeout(()=>msgEl.classList.remove('show'),1300)}
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');

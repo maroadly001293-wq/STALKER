@@ -17,7 +17,11 @@ canvas{display:block;touch-action:none}
 #bi img{height:46px;pointer-events:none}
 #bi.on{background:rgba(255,255,255,.25)}
 #bs{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(194px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--btn);color:var(--fg);font-size:30px;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
-#bs.on{background:rgba(255,255,255,.25)}
+#bs.on{background:rgba(255,255,255,.35);box-shadow:0 0 12px rgba(255,255,255,.35)}
+#sb{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:calc(16px + env(safe-area-inset-left,0px));width:150px;height:9px;border:1px solid var(--line);border-radius:5px;background:rgba(0,0,0,.45);overflow:hidden;direction:ltr;opacity:0;transition:opacity .4s;pointer-events:none}
+#sb.show{opacity:1}
+#sb i{display:block;height:100%;width:100%;background:rgba(235,235,235,.85)}
+#sb.low i{background:#d44}
 #msg{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font-size:20px;opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:0 0 6px #000}
 #msg.show{opacity:.95}
 #rot{display:none;position:fixed;inset:0;background:#000;color:var(--fg);align-items:center;justify-content:center;text-align:center;font-size:22px;line-height:1.7;padding:24px;z-index:9}
@@ -27,6 +31,7 @@ canvas{display:block;touch-action:none}
 <div id="rot">📱↻<br>دوّر الهاتف إلى الوضع العرضي<br>لتبدأ اللعبة</div>
 <button id="bi"><img src="assets/ui-hand.png" alt=""></button>
 <button id="bs">⇧</button>
+<div id="sb"><i></i></div>
 <div id="msg"></div>
 <div id="pad" class="pad"><button id="bl">◀</button><button id="br">▶</button></div>
 <div id="pad2" class="pad"><button id="bc">▼</button><button id="bj">▲</button></div>

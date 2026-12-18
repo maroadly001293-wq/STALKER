@@ -16,6 +16,8 @@ canvas{display:block;touch-action:none}
 #bi{display:none;position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--btn);align-items:center;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
 #bi img{height:46px;pointer-events:none}
 #bi.on{background:rgba(255,255,255,.25)}
+#bs{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(194px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--btn);color:var(--fg);font-size:30px;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
+#bs.on{background:rgba(255,255,255,.25)}
 #msg{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font-size:20px;opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:0 0 6px #000}
 #msg.show{opacity:.95}
 #rot{display:none;position:fixed;inset:0;background:#000;color:var(--fg);align-items:center;justify-content:center;text-align:center;font-size:22px;line-height:1.7;padding:24px;z-index:9}
@@ -24,6 +26,7 @@ canvas{display:block;touch-action:none}
 <canvas id="c"></canvas>
 <div id="rot">📱↻<br>دوّر الهاتف إلى الوضع العرضي<br>لتبدأ اللعبة</div>
 <button id="bi"><img src="assets/ui-hand.png" alt=""></button>
+<button id="bs">⇧</button>
 <div id="msg"></div>
 <div id="pad" class="pad"><button id="bl">◀</button><button id="br">▶</button></div>
 <div id="pad2" class="pad"><button id="bc">▼</button><button id="bj">▲</button></div>

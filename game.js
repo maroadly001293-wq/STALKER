@@ -1,7 +1,7 @@
 // STALKER - The House (prototype). Pablo is built from separate body parts in assets/ and animated here.
 const RIG={"waist": [null, [0, 0], [30.0, 78]], "thigh": ["waist", [30.0, 78], [30.400000000000002, 33]], "shin": ["thigh", [36.800000000000004, 175], [22.099999999999998, 11]], "shoe": ["shin", [34.0, 145], [89, 11]], "chest": ["waist", [32.0, 38], [29.14, 180]], "head": ["chest", [38.44, 18], [51.0, 126]], "cap": ["head", [-31.45, -11], [0.0, 0]], "uparm": ["chest", [61.38, 52], [25.5, 23]], "forearm": ["uparm", [41.65, 147], [24.3, 13]], "hand": ["forearm", [10.8, 106], [31, 8]]}; // part: [parent, attach point in parent, own pivot]
 const IMG={};for(const n in RIG)IMG[n]='assets/'+n+'.png';
-const BASE=.498,SPEED=180,CYC=190,RW=1672,GRAV=2400,JUMPV=640,PREP=.14;
+const BASE=.498,SPEED=230,CYC=190,RW=1672,GRAV=2400,JUMPV=640,PREP=.14;
 let S=BASE,GROUND=742,MINX=100,MAXX=1572,RHC=425; // current map's character scale, floor line, walls, camera height
 // maps: S = character scale (so Pablo stays about 185 cm next to the doors), gy = floor line, obj = things he can use (go:[map,x,facing] or lock)
 const MAPS={
@@ -20,19 +20,23 @@ addEventListener('resize',fit);fit();
 const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s});
 function darken(i){const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(0,0,0,.42)';x.fillRect(0,0,c.width,c.height);return c}
 // input: hold buttons (left, right, crouch) and a one-shot jump
-const hold={l:0,r:0,c:0};let jumpReq=false,interactReq=false;
+const hold={l:0,r:0,c:0,s:0};let jumpReq=false,interactReq=false;
+// double-tap a walk button quickly = light jog (kept while that direction stays held); the shift button = frantic sprint
+let jogDir=0;const lastTap={'-1':-1e9,'1':-1e9};
+function tapDir(d){const n=performance.now();if(n-lastTap[d]<350)jogDir=d;lastTap[d]=n}
 function bind(id,on,off){const b=document.getElementById(id);
   const d=e=>{e.preventDefault();on();b.classList.add('on')},u=e=>{e.preventDefault();if(off)off();b.classList.remove('on')};
   b.addEventListener('pointerdown',d);['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,u));
   b.addEventListener('contextmenu',e=>e.preventDefault())}
-bind('bl',()=>{hold.l=1},()=>{hold.l=0});bind('br',()=>{hold.r=1},()=>{hold.r=0});
+bind('bl',()=>{hold.l=1;tapDir(-1)},()=>{hold.l=0});bind('br',()=>{hold.r=1;tapDir(1)},()=>{hold.r=0});bind('bs',()=>{hold.s=1},()=>{hold.s=0});
 bind('bc',()=>{hold.c=1},()=>{hold.c=0});bind('bj',()=>{jumpReq=true});bind('bi',()=>{interactReq=true});
 addEventListener('pointerdown',()=>{try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}},{once:true});
 const keys={};
 addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  if(!e.repeat&&(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'))jumpReq=true;if(!e.repeat&&(e.code==='KeyE'||e.code==='Enter'))interactReq=true;keys[e.code]=1});
+  if(!e.repeat&&(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'))jumpReq=true;if(!e.repeat&&(e.code==='KeyE'||e.code==='Enter'))interactReq=true;
+  if(!e.repeat){if(e.code==='ArrowRight'||e.code==='KeyD')tapDir(1);if(e.code==='ArrowLeft'||e.code==='KeyA')tapDir(-1)}keys[e.code]=1});
 addEventListener('keyup',e=>{keys[e.code]=0});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=0;hold.l=hold.r=hold.c=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0;hold.l=hold.r=hold.c=hold.s=0;jogDir=0});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rad=a=>a*Math.PI/180,mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
 (async()=>{
 const I={},D={};
@@ -56,12 +60,12 @@ let cur=MAPS.room,trans=null,snap=false,x=800,facing=1,ph=0,amp=0,cr=0,air=0,jh=
 // Player state (0..1). Other game code can change window.player.energy / window.player.fear.
 // Test it from the URL: ?energy=.3&fear=.8  (tired = slower, slouched, shorter steps; scared = hurried, tense, trembling)
 const QS=new URLSearchParams(location.search),P=window.player={energy:clamp(+(QS.get('energy')??1),0,1),fear:clamp(+(QS.get('fear')??0),0,1)};
-let ant=0,tir=0,fer=0;
+let ant=0,tir=0,fer=0,gv=0,jg=0,spf=0; // gait: gv 0 walk, 1 jog, 2 sprint (jg and spf are the jog and sprint parts)
 // angles in degrees, forward = clockwise in the sprite frame. Torso lean is applied as -lean (forward lean is positive here).
-function legPose(p){const A=amp*(1-.5*sq)*(1-.25*tir),th0=22*Math.sin(p)*A,kn0=-(30*Math.max(0,Math.cos(p))+4)*A,
+function legPose(p){const A=amp*(1-.5*sq)*(1-.25*tir),th0=(22+12*jg+16*spf)*Math.sin(p)*A,kn0=-((30+35*jg+45*spf)*Math.max(0,Math.cos(p))+4+6*jg+8*spf)*A,
   toe=-16*A*clamp((-Math.sin(p)-.3)/.7,0,1),th=th0+62*sq,kn=kn0-105*sq;return[th,kn,.3*th0+toe-(th+kn)]}
 function armPose(s){const w=amp*(1-.4*tir)*(1-.3*fer);
-  return[-18*s*w+2*(1-amp)+30*sq+5*tir,(10+16*Math.max(0,-s))*w+5*(1-w)+8*sq+10*fer,5]}
+  return[-(18+22*jg+16*spf)*s*w+spf*w*5*Math.sin(t*37+s*3)+2*(1-amp)+30*sq+5*tir,(10+16*Math.max(0,-s)+55*jg+35*spf)*w+5*(1-w)+8*sq+10*fer+spf*w*6*Math.sin(t*41+s*2),5]}
 function airLeg(u,n){const d=1-u,th=n?3+9*d:-3+6*d,kn=n?-3-6*d:-2-3*d;return[th,kn,-(38*u+18*d)-(th+kn)]} // straight legs, toes pointed
 function enter(g){cur=MAPS[g[0]];S=cur.S;GROUND=cur.gy;MINX=cur.min;MAXX=cur.max;RHC=cur.cy;x=g[1];facing=g[2];jh=0;jv=0;grounded=true;pending=false;snap=true}
 function loop(now){
@@ -69,6 +73,9 @@ function loop(now){
   const dir=trans?0:((hold.r||keys.ArrowRight||keys.KeyD)?1:0)-((hold.l||keys.ArrowLeft||keys.KeyA)?1:0);
   const crouchOn=hold.c||keys.ArrowDown||keys.KeyS||keys.KeyC;
   cr+=((crouchOn?1:0)-cr)*Math.min(1,dt*10);
+  if(dir!==jogDir)jogDir=0;
+  const gT=(!dir||cr>.3)?0:(hold.s||keys.ShiftLeft||keys.ShiftRight)?2:(jogDir?1:0);
+  gv+=(gT-gv)*Math.min(1,dt*(gT>gv?5:9));jg=Math.min(gv,1);spf=Math.max(0,gv-1);
   if(jumpReq){if(grounded&&!pending&&!trans&&cr<.3){pending=true;prep=PREP}jumpReq=false}
   if(pending){prep-=dt;if(prep<=0){pending=false;jv=JUMPV*r*(1-.3*tir);grounded=false}}
   ant=pending?1-prep/PREP:0;
@@ -77,8 +84,8 @@ function loop(now){
   sq+=(Math.max(cr,ant,land*.85)-sq)*Math.min(1,dt*(ant>0||land>0?20:10));
   air+=((grounded?0:1)-air)*Math.min(1,dt*16);
   if(dir)facing=dir;
-  const spd=SPEED*r*(1-.55*cr)*(1-.35*tir)*(1+.15*fer);
-  const nx=clamp(x+dir*spd*dt,MINX,MAXX);ph+=Math.abs(nx-x)*6.2832/(CYC*r*(1-.35*cr)*(1-.2*tir)*(1-.1*fer));x=nx;
+  const spd=SPEED*r*(1-.55*cr)*(1-.35*tir)*(1+.15*fer)*(1+.7*jg+1.0*spf);
+  const nx=clamp(x+dir*spd*dt,MINX,MAXX);ph+=Math.abs(nx-x)*6.2832/(CYC*r*(1-.35*cr)*(1-.2*tir)*(1-.1*fer)*(1+.35*jg+.45*spf));x=nx;
   amp+=((dir?1:0)-amp)*Math.min(1,dt*9);
   let nearObj=null;if(!trans&&grounded)for(const o of cur.obj)if(Math.abs(x-o.x)<o.r){nearObj=o;break}
   const nv=nearObj?'1':'0';if(bi.dataset.v!==nv){bi.dataset.v=nv;bi.style.display=nearObj?'flex':'none'}
@@ -90,13 +97,13 @@ function loop(now){
   if(land>0){aN=mix(aN,[35,15,5],land);aF=mix(aF,[28,15,5],land)}   // arms forward to balance the landing
   if(air>.01){near=mix(near,airLeg(u,1),air);far=mix(far,airLeg(u,0),air);
     aN=mix(aN,[60+105*u,6+8*(1-u),5],air);aF=mix(aF,[50+105*u,8+8*(1-u),5],air)} // arms up while rising, coming down while falling
-  const lean=3*amp+(6*tir+5*fer)*(1-.5*sq)+(.5+2*tir)*Math.sin(t*(1.6+2.5*tir))*(1-amp)+.6*Math.sin(2*ph)*amp+42*sq+air*(4*(1-u)-3*u);
-  const headA=lean*.9-(5*tir+3*fer)+.8*fer*Math.sin(t*23)*(1-amp)+.6*Math.sin(t*1.1)*(1-amp);
-  const hh=Math.max(sole(near),sole(far))*(1-air)+HS*air,hipY=GROUND-hh*S-jh;
+  const lean=3*amp+(6*tir+5*fer)*(1-.5*sq)+(.5+2*tir)*Math.sin(t*(1.6+2.5*tir))*(1-amp)+.6*Math.sin(2*ph)*amp+(7*jg+13*spf)*amp+42*sq+air*(4*(1-u)-3*u);
+  const headA=lean*.9-(5*tir+3*fer)+.8*fer*Math.sin(t*23)*(1-amp)+.6*Math.sin(t*1.1)*(1-amp)+spf*amp*3.5*Math.sin(t*33)-jg*2*amp;
+  const hh=Math.max(sole(near),sole(far))*(1-air)+HS*air,hipY=GROUND-hh*S-jh-(5*jg+10*spf)*r*Math.abs(Math.sin(ph))*amp*(1-air);
   const z=H/690,vw=W/z;
-  const target=vw>=RW?(RW-vw)/2:clamp(x-vw/2,0,RW-vw);if(snap){camx=target;snap=false}else camx+=(target-camx)*Math.min(1,dt*6);
+  const target=vw>=RW?(RW-vw)/2:clamp(x-vw/2,0,RW-vw);if(snap){camx=target;snap=false}else camx+=(target-camx)*Math.min(1,dt*(6+3*spf));
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
-  ctx.setTransform(dpr*z,0,0,dpr*z,-camx*dpr*z,(H/2-RHC*z)*dpr);
+  const sh=spf*amp;ctx.setTransform(dpr*z,0,0,dpr*z,-camx*dpr*z+sh*2.5*Math.sin(t*57)*dpr,(H/2-RHC*z)*dpr+sh*2*Math.cos(t*49)*dpr);
   ctx.drawImage(cur.im,0,0);
   ctx.save();ctx.translate(x,hipY);ctx.scale(facing>0?-S:S,S);
   frame('waist',0);

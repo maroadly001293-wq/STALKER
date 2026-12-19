@@ -1,4 +1,9 @@
 // STALKER - The House (prototype). Pablo is built from separate body parts in assets/ and animated here.
+const BUILD='items v1';
+// problems are shown on the screen (red box, tap to close) so they can be read without a console
+function showErr(t){let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:rgba(120,0,0,.93);color:#fff;font:15px/1.45 system-ui,sans-serif;padding:12px 14px;border-radius:10px;white-space:pre-wrap;direction:ltr;text-align:left;max-height:80vh;overflow:auto';d.onclick=()=>d.remove();document.body.appendChild(d)}d.textContent+=t+'\n'}
+if(!document.getElementById('panel'))showErr('index.html is the OLD version. Upload the new index.html in the main folder of the repository (not inside assets).');
+addEventListener('error',e=>showErr('Error: '+e.message));addEventListener('unhandledrejection',e=>showErr('Error: '+((e.reason&&e.reason.message)||e.reason)));
 const RIG={"waist": [null, [0, 0], [30.0, 78]], "thigh": ["waist", [30.0, 78], [30.400000000000002, 33]], "shin": ["thigh", [36.800000000000004, 175], [22.099999999999998, 11]], "shoe": ["shin", [34.0, 145], [89, 11]], "chest": ["waist", [32.0, 38], [29.14, 180]], "head": ["chest", [38.44, 18], [51.0, 126]], "cap": ["head", [-31.45, -11], [0.0, 0]], "uparm": ["chest", [61.38, 52], [25.5, 23]], "forearm": ["uparm", [41.65, 147], [24.3, 13]], "hand": ["forearm", [10.8, 106], [31, 8]]}; // part: [parent, attach point in parent, own pivot]
 const IMG={};for(const n in RIG)IMG[n]='assets/'+n+'.png';
 const BASE=.498,SPEED=230,CYC=190,RW=1672,GRAV=2400,JUMPV=640,PREP=.14;
@@ -17,7 +22,9 @@ const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 let W,H,dpr;
 function fit(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
 addEventListener('resize',fit);fit();
-const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s});
+// a file that is missing no longer freezes the game: it is replaced by an empty picture and listed on the screen
+const missing=[],blank=document.createElement('canvas');blank.width=blank.height=8;
+const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>{missing.push(s);r(blank)};i.src=s});
 function darken(i,a=.42){const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(0,0,0,'+a+')';x.fillRect(0,0,c.width,c.height);return c}
 // input: hold buttons (left, right, crouch) and a one-shot jump
 const hold={l:0,r:0,c:0,s:0};let jumpReq=false,interactReq=false;
@@ -80,6 +87,8 @@ for(const k in MAPS){MAPS[k].im=await load('assets/'+MAPS[k].img+'.jpg');MAPS[k]
 const HI={},HD={},II={},IW={},IWD={};
 await Promise.all([...Object.keys(HM).map(async k=>{HI[k]=await load('assets/hand_'+k+'.png');HD[k]=darken(HI[k])}),
   ...Object.keys(ITEMS).map(async k=>{II[k]=await load('assets/item_'+k+'.png');IW[k]=darken(II[k],.3);IWD[k]=darken(II[k],.52)})]);
+if(missing.length)showErr('These files are missing. Upload them inside the assets folder (names must match exactly):\n'+[...new Set(missing)].join('\n'));
+toast('STALKER build: '+BUILD);
 const handImg=await load('assets/ui-hand.png');
 // move into a part's frame (origin at its pivot), coming from its parent's frame
 function frame(n,a){const [p,at]=RIG[n],pp=p?RIG[p][2]:[0,0];ctx.translate(at[0]-pp[0],at[1]-pp[1]);ctx.rotate(rad(a))}

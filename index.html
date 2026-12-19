@@ -16,6 +16,8 @@ canvas{display:block;touch-action:none}
 #bi{display:none;position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--btn);align-items:center;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
 #bi img{height:46px;pointer-events:none}
 #bi.on{background:rgba(255,255,255,.25)}
+#bu{position:fixed;right:calc(100px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--btn);color:var(--fg);font-size:15px;font-weight:600;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
+#bu.on{background:rgba(255,255,255,.25)}
 #bs{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(194px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--btn);color:var(--fg);font-size:30px;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
 #bs.on{background:rgba(255,255,255,.35);box-shadow:0 0 12px rgba(255,255,255,.35)}
 #sb{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:calc(16px + env(safe-area-inset-left,0px));width:150px;height:9px;border:1px solid var(--line);border-radius:5px;background:rgba(0,0,0,.45);overflow:hidden;direction:ltr;opacity:0;transition:opacity .4s;pointer-events:none}
@@ -45,6 +47,7 @@ canvas{display:block;touch-action:none}
 <canvas id="c"></canvas>
 <div id="rot">📱↻<br>Rotate your device to landscape<br>to start the game</div>
 <button id="bi"><img src="assets/ui-hand.png" alt=""></button>
+<button id="bu">USE</button>
 <button id="bs">⇧</button>
 <div id="sb"><i></i></div>
 <button id="bag">BAG</button>

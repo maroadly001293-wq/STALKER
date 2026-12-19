@@ -1,5 +1,5 @@
 // STALKER - The House (prototype). Pablo is built from separate body parts in assets/ and animated here.
-const BUILD='items v1';
+const BUILD='items v2';
 // problems are shown on the screen (red box, tap to close) so they can be read without a console
 function showErr(t){let d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:rgba(120,0,0,.93);color:#fff;font:15px/1.45 system-ui,sans-serif;padding:12px 14px;border-radius:10px;white-space:pre-wrap;direction:ltr;text-align:left;max-height:80vh;overflow:auto';d.onclick=()=>d.remove();document.body.appendChild(d)}d.textContent+=t+'\n'}
 if(!document.getElementById('panel'))showErr('index.html is the OLD version. Upload the new index.html in the main folder of the repository (not inside assets).');
@@ -27,7 +27,7 @@ const missing=[],blank=document.createElement('canvas');blank.width=blank.height
 const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>{missing.push(s);r(blank)};i.src=s});
 function darken(i,a=.42){const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(0,0,0,'+a+')';x.fillRect(0,0,c.width,c.height);return c}
 // input: hold buttons (left, right, crouch) and a one-shot jump
-const hold={l:0,r:0,c:0,s:0};let jumpReq=false,interactReq=false;
+const hold={l:0,r:0,c:0,s:0};let jumpReq=false,interactReq=false,useReq=false;
 // double-tap a walk button quickly = light jog (kept while that direction stays held); the shift button = frantic sprint
 let jogDir=0;const lastTap={'-1':-1e9,'1':-1e9};
 function tapDir(d){const n=performance.now();if(n-lastTap[d]<350)jogDir=d;lastTap[d]=n}
@@ -40,11 +40,11 @@ function bind(id,on,off){const b=document.getElementById(id);
   b.addEventListener('pointerdown',d);['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,u));
   b.addEventListener('contextmenu',e=>e.preventDefault())}
 bind('bl',()=>{hold.l=1;tapDir(-1)},()=>{hold.l=0});bind('br',()=>{hold.r=1;tapDir(1)},()=>{hold.r=0});
-bind('bc',()=>{hold.c=1},()=>{hold.c=0});bind('bj',()=>{jumpReq=true});bind('bi',()=>{interactReq=true});
+bind('bc',()=>{hold.c=1},()=>{hold.c=0});bind('bj',()=>{jumpReq=true});bind('bi',()=>{interactReq=true});bind('bu',()=>{useReq=true});
 addEventListener('pointerdown',()=>{try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}},{once:true});
 const keys={};
 addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  if(!e.repeat&&(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'))jumpReq=true;if(!e.repeat&&(e.code==='KeyE'||e.code==='Enter'))interactReq=true;
+  if(!e.repeat&&(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'))jumpReq=true;if(!e.repeat&&(e.code==='KeyE'||e.code==='Enter'))interactReq=true;if(!e.repeat&&e.code==='KeyF')useReq=true;
   if(!e.repeat){if(e.code==='ArrowRight'||e.code==='KeyD')tapDir(1);if(e.code==='ArrowLeft'||e.code==='KeyA')tapDir(-1)}if(!e.repeat&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))toggleSprint();keys[e.code]=1});
 addEventListener('keyup',e=>{keys[e.code]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;hold.l=hold.r=hold.c=0;jogDir=0;sprintOn=0});
@@ -77,6 +77,8 @@ const ITEMS={
  notebook:{name:'Notebook',cm:22,pose:3,txt:1},
  radio:{name:'Radio',cm:24,pose:3},
  bottle:{name:'Water bottle',cm:22,pose:3}};
+Object.assign(ITEMS.knife,{atk:{t:'stab',d:3,reach:125,imp:1.6}});Object.assign(ITEMS.hammer,{atk:{t:'swing',d:6,reach:135,imp:4}});Object.assign(ITEMS.wrench,{atk:{t:'swing',d:4,reach:130,imp:3}});
+for(const [k,v] of Object.entries({apple:.15,sandwich:.3,pickles:.1,bottle:.1}))ITEMS[k].food=v;
 const HM={"far_1": {"w": 53, "h": 94, "px": 25.2, "py": 21.6, "cx": -0.1, "cy": 24.5}, "far_2": {"w": 48, "h": 77, "px": 23.9, "py": 19.4, "cx": -0.7, "cy": 20.1}, "far_3": {"w": 50, "h": 82, "px": 24.3, "py": 17.6, "cx": -0.7, "cy": 23.7}, "far_4": {"w": 62, "h": 99, "px": 33.8, "py": 13.1, "cx": -0.5, "cy": 33.2}, "far_5": {"w": 45, "h": 98, "px": 22.1, "py": 13.1, "cx": -0.5, "cy": 26.7}, "far_6": {"w": 48, "h": 99, "px": 20.2, "py": 13.5, "cx": -0.6, "cy": 32.8}, "near_1": {"w": 45, "h": 95, "px": 22.9, "py": 21.2, "cx": -0.5, "cy": 24.9}, "near_2": {"w": 49, "h": 78, "px": 24.8, "py": 17.6, "cx": -0.5, "cy": 22.0}, "near_3": {"w": 49, "h": 83, "px": 23.4, "py": 15.8, "cx": -0.4, "cy": 26.6}, "near_4": {"w": 63, "h": 99, "px": 29.7, "py": 13.1, "cx": -0.6, "cy": 33.7}, "near_5": {"w": 47, "h": 99, "px": 24.3, "py": 14.4, "cx": -0.4, "cy": 27.4}, "near_6": {"w": 48, "h": 97, "px": 21.6, "py": 14.8, "cx": -0.6, "cy": 28.5}};   // hand sprites (sheet cut-outs): wrist pivot px,py and palm centre cx,cy
 const IU=3.476*1.4,BAGSIZE=15;   // sprite units per cm (Pablo = 185 cm) x1.4 so things stay readable on screen, bag slots
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rad=a=>a*Math.PI/180,mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
@@ -89,7 +91,8 @@ await Promise.all([...Object.keys(HM).map(async k=>{HI[k]=await load('assets/han
   ...Object.keys(ITEMS).map(async k=>{II[k]=await load('assets/item_'+k+'.png');IW[k]=darken(II[k],.3);IWD[k]=darken(II[k],.52)})]);
 if(missing.length)showErr('These files are missing. Upload them inside the assets folder (names must match exactly):\n'+[...new Set(missing)].join('\n'));
 toast('STALKER build: '+BUILD);
-const handImg=await load('assets/ui-hand.png');
+const handImg=await load('assets/ui-hand.png'),DUM=await load('assets/dummy.png');
+let fl=0,lt=0,dumA=0,dumW=0,hits=0,HP=null,FR=0;const DX=1450;
 // move into a part's frame (origin at its pivot), coming from its parent's frame
 function frame(n,a){const [p,at]=RIG[n],pp=p?RIG[p][2]:[0,0];ctx.translate(at[0]-pp[0],at[1]-pp[1]);ctx.rotate(rad(a))}
 function spr(n,dk){const pv=RIG[n][2];ctx.drawImage(dk?D[n]:I[n],-pv[0],-pv[1])}
@@ -99,14 +102,15 @@ function leg(a,dk){ctx.save();frame('thigh',a[0]);spr('thigh',dk);frame('shin',a
 let curLean=0,lastHipY=0;
 function arm(a,dk,pose,hid){ctx.save();frame('uparm',a[0]);spr('uparm',dk);frame('forearm',a[1]);spr('forearm',dk);frame('hand',a[2]);
   drawHand(dk?'far':'near',pose,dk,hid,-curLean+a[0]+a[1]+a[2]);ctx.restore()}
-function drawHand(set,pose,dk,hid,acc){const k=set+'_'+pose,m=HM[k];
+const HF={};let dtg=.016;
+function drawHand(set,pose,dk,hid,acc){const k=set+'_'+pose,m=HM[k],f=HF[set]||(HF[set]={k,p:k,t:0});if(f.k!==k){f.p=f.k;f.k=k;f.t=1}f.t=Math.max(0,f.t-dtg*8);
   if(hid&&!ITEMS[hid].over)drawHeld(hid,m,dk,acc);
-  ctx.drawImage(dk?HD[k]:HI[k],-m.px,-m.py);
+  ctx.drawImage(dk?HD[k]:HI[k],-m.px,-m.py);if(f.t>0&&f.p!==k&&HM[f.p]){const q=HM[f.p];ctx.globalAlpha=f.t;ctx.drawImage(dk?HD[f.p]:HI[f.p],-q.px,-q.py);ctx.globalAlpha=1}
   if(hid&&ITEMS[hid].over)drawHeld(hid,m,dk,acc)}
 // an item in the hand keeps its own direction in the world while the arm moves, and is mirrored with the body (writing is never mirrored)
 function drawHeld(id,m,dk,acc){const d=ITEMS[id],im=(dk?IWD:IW)[id],u=d.cm*IU/Math.max(im.width,im.height),dw=im.width*u,dh=im.height*u,
   g=d.grip||[.5,.5],sx=d.dir?-1:(facing>0?-1:1),tipE=sx<0?-(d.tip||0):(d.tip||0),rot=(d.want||0)-tipE-acc;
-  ctx.save();ctx.translate(m.cx,m.cy+(d.over?-6:0));ctx.rotate(rad(rot));ctx.scale(sx,1);ctx.drawImage(im,-g[0]*dw,-g[1]*dh,dw,dh);ctx.restore()}
+  ctx.save();ctx.translate(m.cx,m.cy+(d.over?-6:0));{const M=ctx.getTransform();HP={x:M.e,y:M.f,id,fr:FR}}ctx.rotate(rad(rot));ctx.scale(sx,1);ctx.drawImage(im,-g[0]*dw,-g[1]*dh,dw,dh);ctx.restore()}
 // lowest sole point of a leg (sprite units, below the hip): keeps the feet on the floor
 function sole(a){const rot=(t,x,y)=>[x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)];
   const t1=rad(a[0]),t2=t1+rad(a[1]),t3=t2+rad(a[2]);
@@ -117,7 +121,7 @@ const HS=sole([0,0,0]);
 // ======== things in the house, hands and the bag ========
 const WORLD={};for(const k in MAPS)WORLD[k]={items:[],boxes:[]};
 const $=id=>document.getElementById(id);
-function put(map,id,x,base,o){WORLD[map].items.push(Object.assign({id,x,base,rot:restRot(id),air:false,vx:0,vy:0,vr:0},o||{}))}
+const HOME={},HT={};function put(map,id,x,base,o){HOME[id]={map,x,base,o:o||{}};WORLD[map].items.push(Object.assign({id,x,base,rot:restRot(id),air:false,vx:0,vy:0,vr:0},o||{}))}
 function restRot(id){const d=ITEMS[id];if(!d.long)return 0;const t=d.tip||0,n=a=>((a+540)%360)-180,a=n(90-t),b=n(-90-t);return Math.abs(a)<Math.abs(b)?a:b}
 // where everything is (x = along the map, base = the surface it stands on, cy = centre of a hanging thing)
 put('room','notebook',945,580);
@@ -136,7 +140,7 @@ function syncUI(){const n=bagItems.filter(Boolean).length;$('held').textContent=
 function slotEl(id,fn){const d=document.createElement('div');d.className='slot'+(id?' full':'');if(id)d.innerHTML='<img src="assets/item_'+id+'.png" alt=""><span>'+ITEMS[id].name+'</span>';d.onclick=fn;return d}
 function renderPanel(){pgrid.innerHTML='';$('psub').textContent=hand?'In your hand: '+ITEMS[hand].name:'Your hand is empty';
   if(uiMode==='box'){$('pttl').textContent=openBox.name;if(!openBox.items.length)pgrid.innerHTML='<div class="empty">Empty</div>';
-    openBox.items.forEach((id,i)=>pgrid.appendChild(slotEl(id,()=>{if(hand){toast('Your hand is full');return}hand=id;openBox.items.splice(i,1);renderPanel();syncUI()})))}
+    openBox.items.forEach((id,i)=>pgrid.appendChild(slotEl(id,()=>{if(hand){toast('Your hand is full');return}hand=id;openBox.items.splice(i,1);renderPanel();syncUI()})));if(hand){const s=slotEl(hand,()=>{openBox.items.push(hand);hand=null;renderPanel();syncUI()});s.lastChild.textContent='Put back: '+ITEMS[hand].name;pgrid.insertBefore(s,pgrid.firstChild)}}
   else if(uiMode==='bag'){$('pttl').textContent='Bag  '+bagItems.filter(Boolean).length+'/'+BAGSIZE;
     bagItems.forEach((id,i)=>pgrid.appendChild(slotEl(id,()=>{if(id){if(hand){bagItems[i]=hand;hand=id}else{hand=id;bagItems[i]=null}}else if(hand){bagItems[i]=hand;hand=null}renderPanel();syncUI()})))}}
 function openPanel(m,box){uiMode=m;openBox=box||null;panel.style.display='flex';renderPanel()}
@@ -148,8 +152,8 @@ function doStash(){if(!hand||act||uiMode)return;if(!hasBag){toast('You need a ba
   startAct('stash',()=>{const j=bagItems.indexOf(null);if(hand&&j>=0){bagItems[j]=hand;hand=null;syncUI()}})}
 function spawnHeld(thr){const r=S/BASE,id=hand;hand=null;syncUI();
   WORLD[cur.key].items.push({id,x:clamp(x+facing*30*r,MINX,MAXX),cy:lastHipY-(thr?110:45)*S,rot:0,air:true,vx:facing*(thr?1050:70)*r,vy:thr?-430*r:0,vr:facing*(thr?9:1.5),base:0})}
-function startAct(type,fn){if(act)return false;act={type,t:0,dur:{reach:.5,drop:.4,throw:.62,stash:.5}[type],done:false,fn};return true}
-function useTarget(o){
+function startAct(type,fn){if(act)return false;act={type,t:0,dur:{reach:.5,drop:.4,throw:.62,stash:.5,stab:.4,swing:.6,punch:.34,eat:1.1}[type],done:false,fn};return true}
+function useTarget(o){if(o.kind==='home'){startAct('reach',()=>{const h=HOME[hand];if(!h)return;put(h.map,hand,h.x,h.base,h.o);hand=null;syncUI()});return}
   if(o.kind==='door'){if(o.go)trans={a:0,ph:0,go:o.go};else toast('Locked 🔒');return}
   if(o.kind==='box'){startAct('reach',()=>openPanel('box',o));return}
   if(o.id!=='bag'&&hand){toast('Your hand is full');return}
@@ -170,11 +174,19 @@ function actArm(p,type){const e=v=>Math.sin(Math.PI*clamp(v,0,1));
   if(type==='reach')return{a:[80,8,0],w:Math.pow(e(p),.7),hp:6};
   if(type==='drop')return{a:[26,30,0],w:e(p),hp:0};
   if(type==='stash')return{a:[-35,100,0],w:e(p),hp:0};
-  const K=[[0,CARRY],[.35,[-80,40,-10]],[.56,[110,6,0]],[1,[40,40,0]]];let i=0;while(i<K.length-2&&p>K[i+1][0])i++;
-  const k=clamp((p-K[i][0])/(K[i+1][0]-K[i][0]),0,1);return{a:mix(K[i][1],K[i+1][1],k),w:Math.min(1,p/.12)*(1-clamp((p-.8)/.2,0,1)),hp:p>.56?4:0}}
+  if(type==='eat')return{a:[42,128,10],w:e(p),hp:0};const SW=[[0,CARRY],[.35,[-80,40,-10]],[.56,[110,6,0]],[1,[40,40,0]]],ST=[[0,CARRY],[.4,[20,110,0]],[.6,[88,4,0]],[1,[40,40,0]]],K=type==='swing'||type==='throw'?SW:ST;let i=0;while(i<K.length-2&&p>K[i+1][0])i++;
+  const k=clamp((p-K[i][0])/(K[i+1][0]-K[i][0]),0,1);return{a:mix(K[i][1],K[i+1][1],k),w:Math.min(1,p/.12)*(1-clamp((p-.8)/.2,0,1)),hp:type==='throw'?(p>.56?4:0):type==='punch'?2:3}}
 // buttons and keys for the bag
 bagBtn.onclick=toggleBag;$('aStash').onclick=doStash;$('aDrop').onclick=doDrop;$('aThrow').onclick=doThrow;$('pclose').onclick=closePanel;panel.onclick=e=>{if(e.target===panel)closePanel()};
 addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyI'||e.code==='Tab'){e.preventDefault();toggleBag()}if(e.code==='KeyG')doDrop();if(e.code==='KeyT')doThrow();if(e.code==='KeyV')doStash();if(e.code==='Escape')closePanel()});
+function hitDummy(a){if(cur.key!=='basement')return;const dd=(DX-x)*facing;if(dd<-40||dd>a.reach+50){toast('Missed');return}dumW+=facing*a.imp*.35;hits++;toast('Hit! -'+a.d+'  ('+hits+' hits)')}
+function doUse(){if(act||uiMode||trans)return;const d=hand&&ITEMS[hand];
+ if(!d){startAct('punch',()=>hitDummy({d:1,reach:100,imp:1}));return}
+ if(d.atk){startAct(d.atk.t,()=>hitDummy(d.atk));return}
+ if(d.food){startAct('eat',()=>{P.energy=Math.min(1,P.energy+d.food);stamina=1;toast('Used: '+d.name+'  (energy up)');hand=null;syncUI()});return}
+ if(hand==='flashlight'){fl=!fl;toast(fl?'Flashlight on':'Flashlight off');return}
+ if(hand==='lighter'){lt=!lt;toast(lt?'Lighter on':'Lighter off');return}
+ toast('Nothing to do with this yet')}
 syncUI();
 let cur=MAPS.room,trans=null,snap=false,x=800,facing=1,ph=0,amp=0,cr=0,air=0,jh=0,jv=0,grounded=true,sq=0,land=0,prep=0,pending=false,t=0,camx=0,last=performance.now();
 // Player state (0..1). Other game code can change window.player.energy / window.player.fear.
@@ -190,7 +202,7 @@ function armPose(s){const w=amp*(1-.4*tir)*(1-.3*fer);
 function airLeg(u,n){const d=1-u,th=n?3+9*d:-3+6*d,kn=n?-3-6*d:-2-3*d;return[th,kn,-(38*u+18*d)-(th+kn)]} // straight legs, toes pointed
 function enter(g){cur=MAPS[g[0]];S=cur.S;GROUND=cur.gy;MINX=cur.min;MAXX=cur.max;RHC=cur.cy;x=g[1];facing=g[2];jh=0;jv=0;grounded=true;pending=false;snap=true;for(const it of WORLD[cur.key].items)if(it.air)settle(it)}
 function loop(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;tir=1-P.energy;fer=P.fear;const r=S/BASE;
+  const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;dtg=dt;FR++;if(hand!=='flashlight')fl=0;if(hand!=='lighter')lt=0;dumW+=(-14*dumA-1.2*dumW)*dt;dumA+=dumW*dt;tir=1-P.energy;fer=P.fear;const r=S/BASE;
   const dir=(trans||uiMode)?0:((hold.r||keys.ArrowRight||keys.KeyD)?1:0)-((hold.l||keys.ArrowLeft||keys.KeyA)?1:0);
   const crouchOn=hold.c||keys.ArrowDown||keys.KeyS||keys.KeyC;
   cr+=((crouchOn?1:0)-cr)*Math.min(1,dt*10);
@@ -223,12 +235,13 @@ function loop(now){
   const WL=WORLD[cur.key],T=[];
   for(const o of cur.obj){o.kind='door';T.push(o)}
   for(const o of WL.boxes){o.kind='box';T.push(o)}
+  if(hand&&HOME[hand]&&HOME[hand].map===cur.key){const h=HOME[hand];T.push(HT[hand]||(HT[hand]={kind:'home',x:h.x,r:75,hy:h.o.hang?h.o.cy-110:h.base-130,name:'Put back '+ITEMS[hand].name}))}
   for(const it of WL.items){const dm=dims(it);if(!it.hang&&!it.air)it.cy=it.base-dm.ey;if(it.air)continue;it.kind='item';it.r=Math.max(55*r,dm.ex+35);it.hy=it.cy-dm.ey-46;it.name=ITEMS[it.id].name;T.push(it)}
   let nearObj=null,nd=1;if(!trans&&grounded&&!uiMode)for(const o of T){const d=Math.abs(x-o.x)/o.r;if(d<nd){nd=d;nearObj=o}}
   const nv=nearObj?'1':'0';if(bi.dataset.v!==nv){bi.dataset.v=nv;bi.style.display=nearObj?'flex':'none'}
-  if(interactReq){interactReq=false;if(nearObj&&!act&&!uiMode)useTarget(nearObj)}
+  if(interactReq){interactReq=false;if(nearObj&&!act&&!uiMode)useTarget(nearObj)}if(useReq){useReq=false;doUse()}
   updateItems(dt);
-  let actP=0;if(act){act.t+=dt;actP=act.t/act.dur;const tr={reach:.5,drop:.3,throw:.56,stash:.45}[act.type];if(!act.done&&actP>=tr){act.done=true;act.fn()}if(actP>=1)act=null}
+  let actP=0;if(act){act.t+=dt;actP=act.t/act.dur;const tr={reach:.5,drop:.3,throw:.56,stash:.45,stab:.55,swing:.56,punch:.55,eat:.5}[act.type];if(!act.done&&actP>=tr){act.done=true;act.fn()}if(actP>=1)act=null}
   if(trans){if(trans.ph===0){trans.a+=dt*5;if(trans.a>=1){trans.a=1;trans.ph=1;enter(trans.go)}}else{trans.a-=dt*5;if(trans.a<=0)trans=null}}
   const sP=Math.sin(ph),k=clamp(jv/(JUMPV*r),-1,1),u=(k+1)/2;
   let near=legPose(ph),far=legPose(ph+Math.PI),aN=armPose(sP),aF=armPose(-sP);
@@ -251,7 +264,7 @@ function loop(now){
   const target=vw>=RW?(RW-vw)/2:clamp(x-vw/2,0,RW-vw);if(snap){camx=target;snap=false}else camx+=(target-camx)*Math.min(1,dt*(6+3*spf));
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
   const sh=spf*amp;ctx.setTransform(dpr*z,0,0,dpr*z,-camx*dpr*z+sh*2.5*Math.sin(t*57)*dpr,(H/2-RHC*z)*dpr+sh*2*Math.cos(t*49)*dpr);
-  ctx.drawImage(cur.im,0,0);
+  ctx.drawImage(cur.im,0,0);if(cur.key==='basement'){const h=175*3.476*S,w=h*DUM.width/DUM.height,tp=GROUND-12-h;ctx.save();ctx.translate(DX,40);ctx.rotate(dumA);ctx.fillStyle='#1a1a1a';ctx.fillRect(-2,0,4,tp-40);ctx.drawImage(DUM,-w/2,tp-40,w,h);ctx.restore()}
   for(const it of WL.items){const d=ITEMS[it.id],im=IW[it.id],u=d.cm*IU*S/Math.max(im.width,im.height),dw=im.width*u,dh=im.height*u;
     if(!it.hang&&!it.air){ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(it.x,it.base,dims(it).ex*.9,3,0,0,6.2832);ctx.fill()}
     ctx.save();ctx.translate(it.x,it.cy);ctx.rotate(rad(it.rot));ctx.drawImage(im,-dw/2,-dh/2,dw,dh);ctx.restore()}
@@ -263,6 +276,10 @@ function loop(now){
   ctx.save();frame('head',headA);spr('head',false);frame('cap',0);spr('cap',false);ctx.restore();
   arm(aN,false,pN,hN);ctx.restore();
   ctx.restore();
+  if(HP&&HP.fr===FR){ctx.save();const k=z*dpr,fx=Math.sin(t*31)*.04+Math.sin(t*13)*.03;ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='lighter';
+    if(HP.id==='flashlight'&&fl){const dx=facing>0?1:-1,L=620*k,g=ctx.createLinearGradient(HP.x,0,HP.x+dx*L,0);g.addColorStop(0,'rgba(255,245,200,.55)');g.addColorStop(1,'rgba(255,245,200,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(HP.x,HP.y);ctx.lineTo(HP.x+dx*L,HP.y-L*.3);ctx.lineTo(HP.x+dx*L,HP.y+L*.36);ctx.fill()}
+    if(HP.id==='lighter'&&lt){const R=(150+fx*300)*k,g=ctx.createRadialGradient(HP.x,HP.y,0,HP.x,HP.y,R);g.addColorStop(0,'rgba(255,190,90,.6)');g.addColorStop(1,'rgba(255,120,30,0)');ctx.fillStyle=g;ctx.fillRect(HP.x-R,HP.y-R,2*R,2*R)}
+    ctx.restore()}
   for(const o of T){o.a=(o.a||0)+((o===nearObj?1:0)-(o.a||0))*Math.min(1,dt*10);   // the hand floats above what he can use
     if(o.a>.02){const h=80*r,w=h*handImg.width/handImg.height;ctx.globalAlpha=o.a;ctx.drawImage(handImg,o.x-w/2,o.hy+6*Math.sin(t*4)-h/2,w,h);
       if(o.name){ctx.font='600 17px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.fillStyle='#e6e6e6';const ty=o.hy+h/2+20;ctx.strokeText(o.name,o.x,ty);ctx.fillText(o.name,o.x,ty)}
